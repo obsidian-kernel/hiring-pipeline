@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Bias-Free Hiring Pipeline
 
 An end-to-end, bias-aware recruitment pipeline that anonymises CVs, ranks candidates against a Job Description, explains rankings, and logs a GDPR-compliant audit trail — all surfaced through a lightweight Flask dashboard.
@@ -93,3 +94,6 @@ Remove-Item "argparse.ArgumentParser"
 Both commands permanently delete the file.  The file is also listed in
 `.gitignore` so it will never be committed to the repository even if it is
 accidentally re-created.
+=======
+# hiring-pipeline
+>>>>>>> 1b992c1adf4e437b3dd13b153d4892da29e59652
