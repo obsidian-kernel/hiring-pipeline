@@ -14,7 +14,7 @@ Pipeline stages (run in order):
 
 Usage:
     python main.py --jd-file jd.txt              Full pipeline
-    python main.py --jd-file jd.txt --dashboard  Pipeline + launch dashboard
+    python main.py --jd-file jd.txt --dashboard  Pipeline + launch dashboardīī
     python main.py --input-dir my_resumes        Custom input folder
     python main.py --verbose                     Enable debug logging
     python main.py --skip-stage 1                Skip ranking

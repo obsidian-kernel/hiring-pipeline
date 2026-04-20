@@ -56,6 +56,7 @@ import logging
 import math
 import os
 import sys
+import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -717,7 +718,6 @@ def run(
     Returns:
         True on success (both output files written), False on failure.
     """
-    import time
     t0 = time.time()
 
     print()

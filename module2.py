@@ -53,6 +53,7 @@ import logging
 import os
 import sys
 import textwrap
+import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -1354,8 +1355,6 @@ def run(
         True if at least one explanation JSON was written successfully.
         False if ranking_details is empty or every candidate failed.
     """
-    import time
-
     print()
     print("=" * 60)
     print("  MODULE 2 — EXPLAINABILITY ENGINE")

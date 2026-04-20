@@ -1051,7 +1051,6 @@ def read_cv_file(filepath: str) -> str:
         logger.info("PDF has no embedded text, attempting OCR fallback for: %s", filepath)
         try:
             from pdf2image import convert_from_path
-            import pytesseract
             from PIL import Image
         except ImportError:
             logger.warning(

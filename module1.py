@@ -61,6 +61,7 @@ from typing import Any, Dict, List, Optional, Tuple
 # ── Optional heavyweight imports ───────────────────────────────────────────
 try:
     from sentence_transformers import SentenceTransformer, util as st_util
+    import torch
     _SBERT_AVAILABLE = True
 except ImportError:
     _SBERT_AVAILABLE = False
@@ -92,120 +93,7 @@ _ISO_FMT:              str   = "%Y-%m-%dT%H:%M:%S"
 _LOG_FORMAT:           str   = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
 _DATE_FMT:             str   = "%H:%M:%S"
 
-# ══════════════════════════════════════════════════════════════════════════
-# SKILLS TAXONOMY — flat list used for JD keyword extraction
-# Mirrors the technical + soft + tools categories from module0b.
-# Kept as a flat list here for fast O(n) scan against JD text.
-# ══════════════════════════════════════════════════════════════════════════
-SKILLS_TAXONOMY_FLAT: List[str] = [
-    # ── Programming languages ──────────────────────────────────────────
-    "Python", "Java", "JavaScript", "TypeScript", "C", "C++", "C#",
-    "Go", "Golang", "Rust", "Ruby", "PHP", "Swift", "Kotlin", "Scala",
-    "R", "MATLAB", "Perl", "Shell", "Bash", "PowerShell", "Groovy",
-    "Objective-C", "Dart", "Elixir", "Haskell", "Julia", "Lua",
-    "Visual Basic", "VBA", "COBOL", "Fortran", "Assembly", "Solidity",
-    "PL/SQL", "T-SQL", "GraphQL", "KQL", "ABAP", "Erlang", "OCaml",
-    "F#", "Clojure", "Elm", "Nim", "Crystal", "Zig", "Racket",
-    # ── Web / Frontend ─────────────────────────────────────────────────
-    "HTML", "CSS", "React", "Angular", "Vue", "Svelte", "Next.js",
-    "Nuxt.js", "Gatsby", "Redux", "MobX", "RxJS", "jQuery",
-    "Bootstrap", "Tailwind CSS", "Material UI", "Chakra UI",
-    "Three.js", "D3.js", "WebAssembly", "PWA",
-    # ── Backend / API frameworks ───────────────────────────────────────
-    "Node.js", "Express", "NestJS", "FastAPI", "Flask", "Django",
-    "Spring", "Spring Boot", "Rails", "Laravel", "Symfony",
-    "ASP.NET", "ASP.NET Core", "Gin", "Echo", "Fiber",
-    "Actix", "Rocket", "Phoenix", "Ktor",
-    # ── Data science / ML ──────────────────────────────────────────────
-    "TensorFlow", "PyTorch", "Keras", "Scikit-learn", "XGBoost",
-    "LightGBM", "CatBoost", "spaCy", "NLTK", "Gensim",
-    "HuggingFace", "Transformers", "OpenCV", "Pillow",
-    "Pandas", "NumPy", "SciPy", "Statsmodels", "Plotly",
-    "Matplotlib", "Seaborn", "Bokeh", "Altair", "Dash", "Streamlit",
-    "Machine Learning", "Deep Learning", "NLP", "Computer Vision",
-    "Reinforcement Learning", "Data Science", "Feature Engineering",
-    "Model Deployment", "A/B Testing", "Statistical Analysis",
-    # ── Relational databases ───────────────────────────────────────────
-    "PostgreSQL", "MySQL", "MariaDB", "SQLite", "Oracle DB",
-    "SQL Server", "DB2", "SQL",
-    # ── NoSQL / cache ──────────────────────────────────────────────────
-    "MongoDB", "Cassandra", "CouchDB", "DynamoDB", "Firestore",
-    "Cosmos DB", "Redis", "Memcached", "Neo4j", "InfluxDB",
-    "TimescaleDB", "ClickHouse", "Elasticsearch", "Solr",
-    # ── Cloud platforms ────────────────────────────────────────────────
-    "AWS", "Azure", "GCP", "Google Cloud", "IBM Cloud",
-    "Heroku", "DigitalOcean", "Vercel", "Netlify", "Firebase",
-    "Cloudflare", "Linode",
-    # ── Cloud services ─────────────────────────────────────────────────
-    "S3", "EC2", "Lambda", "EKS", "ECS", "RDS", "CloudFormation",
-    "Azure DevOps", "Azure Functions", "Cloud Run", "BigQuery",
-    "Redshift", "Snowflake", "Databricks",
-    # ── DevOps / Infrastructure ────────────────────────────────────────
-    "Docker", "Kubernetes", "Terraform", "Ansible", "Puppet",
-    "Chef", "Vagrant", "Helm", "Istio", "Linkerd",
-    "Jenkins", "GitHub Actions", "GitLab CI", "CircleCI",
-    "Travis CI", "ArgoCD", "Flux", "Tekton", "CI/CD", "Linux",
-    # ── Data engineering ───────────────────────────────────────────────
-    "Apache Spark", "Spark", "Hadoop", "Kafka", "RabbitMQ", "ActiveMQ",
-    "Apache Airflow", "Airflow", "Luigi", "Prefect", "Dagster", "dbt",
-    "Flink", "Storm", "NiFi", "Hive", "Pig",
-    # ── MLOps ──────────────────────────────────────────────────────────
-    "MLflow", "Kubeflow", "BentoML", "Seldon", "DVC",
-    "Weights & Biases", "Neptune", "Comet ML",
-    # ── Version control ────────────────────────────────────────────────
-    "Git", "GitHub", "GitLab", "Bitbucket", "SVN",
-    # ── Testing ────────────────────────────────────────────────────────
-    "pytest", "JUnit", "Selenium", "Cypress", "Playwright",
-    "Jest", "Mocha", "Chai", "TestNG", "Robot Framework",
-    "Locust", "k6", "Gatling",
-    # ── Security ───────────────────────────────────────────────────────
-    "OAuth", "JWT", "SAML", "OpenID Connect", "Vault",
-    "OWASP", "Penetration Testing", "SIEM", "IAM",
-    # ── Protocols / standards ──────────────────────────────────────────
-    "REST", "gRPC", "WebSockets", "SOAP", "MQTT", "AMQP",
-    "OpenAPI", "Swagger",
-    # ── Mobile ─────────────────────────────────────────────────────────
-    "Android", "iOS", "React Native", "Flutter", "Xamarin",
-    # ── Embedded / hardware ────────────────────────────────────────────
-    "Arduino", "Raspberry Pi", "VHDL", "Verilog", "LabVIEW",
-    # ── Game / 3D ──────────────────────────────────────────────────────
-    "Unity", "Unreal Engine", "Godot", "OpenGL", "Vulkan",
-    # ── IDE / Notebooks ────────────────────────────────────────────────
-    "Jupyter", "Google Colab", "VS Code", "IntelliJ IDEA",
-    "PyCharm", "Eclipse", "Xcode", "Android Studio",
-    # ── Soft skills ────────────────────────────────────────────────────
-    "Leadership", "Communication", "Teamwork", "Collaboration",
-    "Problem Solving", "Critical Thinking", "Creativity",
-    "Adaptability", "Time Management", "Organization",
-    "Conflict Resolution", "Negotiation", "Empathy",
-    "Decision Making", "Initiative", "Mentoring",
-    "Presentation", "Public Speaking", "Coaching",
-    "Stakeholder Management", "Project Management",
-    "Agile", "Scrum", "Kanban", "Risk Management", "Change Management",
-    # ── Tools — project / design / BI / monitoring ─────────────────────
-    "Jira", "Confluence", "Trello", "Asana", "Notion", "ClickUp",
-    "Figma", "Sketch", "Adobe XD", "InVision", "Miro", "Lucidchart",
-    "Tableau", "Power BI", "Qlik", "Looker", "Metabase",
-    "Grafana", "Kibana", "Datadog", "Prometheus", "Splunk",
-    "New Relic", "Dynatrace", "ELK Stack",
-    "Postman", "Insomnia", "SoapUI",
-    "SonarQube", "ESLint", "Pylint", "Black", "Prettier",
-    "Snyk", "Checkmarx", "Veracode",
-    "Salesforce", "HubSpot", "SAP", "ServiceNow", "Zendesk",
-    "Slack", "Microsoft Teams", "Zoom", "Discord",
-    "Alteryx", "Talend", "Informatica", "Fivetran", "Stitch",
-]
-
-# Deduplicate while preserving order
-_seen: set = set()
-_deduped: List[str] = []
-for _s in SKILLS_TAXONOMY_FLAT:
-    _key = _s.lower()
-    if _key not in _seen:
-        _seen.add(_key)
-        _deduped.append(_s)
-SKILLS_TAXONOMY_FLAT = _deduped
-del _seen, _deduped, _s, _key
+from skills_taxonomy import SKILLS_TAXONOMY_FLAT
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -596,7 +484,6 @@ class ScreenRanker:
                 all_embeddings.append(batch_embs)
 
             # Stack all batches along dimension 0
-            import torch
             cv_embeddings = torch.cat(all_embeddings, dim=0)
 
             cosine_scores = st_util.cos_sim(jd_embedding, cv_embeddings)[0]
